@@ -160,7 +160,8 @@ class FindMemberFailedError(ResolveHandleError):
 
 class HandleNotRegisteredError(ResolveHandleError):
     def __init__(self, member):
-        super().__init__(f'Codeforces handle for {member.mention} not found in database')
+        super().__init__(f'Codeforces handle for {member.mention} not found in database. '
+                          'Use ;handle identify <cfhandle> (where <cfhandle> needs to be replaced with your codeforces handle, e.g. ;handle identify tourist) to add yourself to the database')
 
 
 class HandleIsVjudgeError(ResolveHandleError):
@@ -203,6 +204,16 @@ def pretty_time_format(seconds, *, shorten=False, only_most_significant=False, a
         return f'{cnt}{singular[0]}' if shorten else f'{cnt} {singular if cnt == 1 else plural}'
 
     return ' '.join(map(format_, timeprint))
+
+def get_start_and_end_of_month(time):
+    time = time.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    start_time = int(time.timestamp())
+    if time.month == 12:
+        time = time.replace(month=1,year=time.year+1)
+    else:
+        time = time.replace(month=time.month+1)
+    end_time = int(time.timestamp())
+    return start_time, end_time
 
 
 def days_ago(t):
@@ -296,6 +307,16 @@ def parse_rating(args, default_value = None):
             return int(arg)
     return default_value
 
+def parse_daterange(args):
+    dlo = 0
+    dhi = 10**10    
+    for arg in args:
+        if arg[0:2] == 'd<':
+            dhi = min(dhi, parse_date(arg[2:]))
+        elif arg[0:3] == 'd>=':
+            dlo = max(dlo, parse_date(arg[3:]))
+    return (dlo, dhi)
+
 def fix_urls(user: cf.User):
     if user.titlePhoto.startswith('//'):
         user = user._replace(titlePhoto = 'https:' + user.titlePhoto)
@@ -317,7 +338,7 @@ class SubFilter:
     def parse(self, args):
         args = list(set(args))
         rest = []
-
+        self.dlo, self.dhi = parse_daterange(args)
         for arg in args:
             if arg == '+team':
                 self.team = True
@@ -341,10 +362,10 @@ class SubFilter:
                 if len(arg) == 1:
                     raise ParamParseError('Problem tag cannot be empty.')
                 self.bantags.append(arg[1:])
-            elif arg[0:2] == 'd<':
-                self.dhi = min(self.dhi, parse_date(arg[2:]))
+            elif arg[0:2] == 'd<': # these are still here to prevent them from staying in rest (they're handled above the if's though)
+                pass
             elif arg[0:3] == 'd>=':
-                self.dlo = max(self.dlo, parse_date(arg[3:]))
+                pass
             elif arg[0:3] in ['r<=', 'r>=']:
                 if len(arg) < 4:
                     raise ParamParseError(f'{arg} is an invalid rating argument')
